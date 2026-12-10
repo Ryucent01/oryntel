@@ -11,8 +11,11 @@ type Operations = {
   open_count: number;
   unassigned_count: number;
   completed_24h: number;
+  overdue_count: number;
+  promised_completed_24h: number;
+  on_time_24h: number;
   oldest_open: string | null;
-  department_load: { department: string; open_count: number; unassigned_count: number }[];
+  department_load: { department: string; open_count: number; unassigned_count: number; overdue_count: number }[];
 };
 
 const client = process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
@@ -149,15 +152,30 @@ export function HotelOperations() {
             ))}
           </dl>
           <section className="rounded-xl border border-border bg-white p-5">
+            <h2 className="text-xl font-semibold">Guest promises</h2>
+            <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div className="rounded-lg border border-border p-3">
+                <dt className="text-muted-foreground">Overdue now</dt>
+                <dd className={operations.overdue_count ? "mt-1 text-2xl font-semibold text-red-800" : "mt-1 text-2xl font-semibold"}>{operations.overdue_count}</dd>
+              </div>
+              <div className="rounded-lg border border-border p-3">
+                <dt className="text-muted-foreground">Latest promise met · Past 24 hours</dt>
+                <dd className="mt-1 text-2xl font-semibold">
+                  {operations.promised_completed_24h ? `${operations.on_time_24h} of ${operations.promised_completed_24h}` : "No completed promises"}
+                </dd>
+              </div>
+            </dl>
+          </section>
+          <section className="rounded-xl border border-border bg-white p-5">
             <h2 className="text-xl font-semibold">Department workload</h2>
             {operations.oldest_open && <p className="mt-2 text-muted-foreground">Oldest open request received <time dateTime={operations.oldest_open}>{new Date(operations.oldest_open).toLocaleString()}</time></p>}
             {operations.department_load.length ? (
-              <table className="mt-3 w-full text-left">
-                <thead><tr><th scope="col" className="py-2">Department</th><th scope="col">Open</th><th scope="col">Unassigned</th></tr></thead>
+              <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[24rem] text-left">
+                <thead><tr><th scope="col" className="py-2">Department</th><th scope="col">Open</th><th scope="col">Unassigned</th><th scope="col">Overdue</th></tr></thead>
                 <tbody>{operations.department_load.map((item) => (
-                  <tr key={item.department} className="border-t border-border"><th scope="row" className="py-2 font-medium">{item.department}</th><td>{item.open_count}</td><td>{item.unassigned_count}</td></tr>
+                  <tr key={item.department} className="border-t border-border"><th scope="row" className="py-2 font-medium">{item.department}</th><td>{item.open_count}</td><td>{item.unassigned_count}</td><td className={item.overdue_count ? "font-semibold text-red-800" : undefined}>{item.overdue_count}</td></tr>
                 ))}</tbody>
-              </table>
+              </table></div>
             ) : <p className="mt-2 text-muted-foreground">No open requests.</p>}
             <Link href="/staff" className="mt-3 inline-block font-medium text-primary underline">Open staff dispatch</Link>
           </section>

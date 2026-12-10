@@ -90,3 +90,7 @@ After applying the pending migrations, sign in as a property manager and open **
 ## Track promised request times
 
 After applying the pending migrations, claim a request in `/staff`, choose an ETA, and select **Share ETA**. The guest sees the estimated time on their stay page. **Overdue** shows open requests past their promised time. A handoff keeps the existing promise until the next owner updates it. Completed requests retain their promised time in staff history.
+
+## Review guest promises
+
+The manager dashboard shows currently overdue requests by department and the number of requests completed within the latest ETA shared with the guest over the past 24 hours. Requests without an ETA are excluded from the promise metric. Managers can use the staff dispatch **Overdue** view to act on the backlog.
