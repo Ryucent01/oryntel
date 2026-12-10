@@ -19,7 +19,7 @@ npm run dev
 | `/dashboard` | Property administration |
 | `/platform` | Oryntel platform administration |
 
-The dashboard and platform pages display planned features. The guest and staff pages support the demo towel workflow when connected to Supabase.
+The guest, staff, hotel dashboard, and platform admin pages connect to Supabase.
 
 Copy `.env.example` to `.env.local` when a Supabase project is available. Use its publishable key. The shells run without credentials. The server client can write auth cookies in Server Actions or Route Handlers.
 
@@ -37,7 +37,7 @@ To export the demo UI for static hosting, run `ORYNTEL_STATIC_PREVIEW=1 npm run 
 
 ## Test stay-based guest access
 
-1. For a fresh development Supabase project, run all files in `supabase/migrations/` in filename order. For a project already running the towel demo, apply the remaining migrations in order. If stay access is already working, apply only `202612100003_request_categories.sql`. Existing requests become Extra towels and keep their current status. Use this branch with the upgraded database.
+1. For a fresh development Supabase project, run all files in `supabase/migrations/` in filename order. For a project already running the towel demo, apply the remaining migrations in order. If hotel operations is already working, apply only `202612100006_platform_onboarding.sql`. Existing requests become Extra towels and keep their current status. Use this branch with the upgraded database.
 2. When creating a new demo staff user in Supabase Auth, assign it to the demo property with the SQL editor:
 
    ```sql
@@ -54,3 +54,31 @@ The link grants access to the stay until checkout. Share it with the intended gu
 ## Test request categories
 
 Open an active guest link and send requests from the menu. Extra towels and Room cleaning route to Housekeeping, Maintenance help routes to Maintenance, and Front desk help routes to Front desk. In the staff inbox, filter by department, complete a request, and check that the guest sees the correct request label and updated status. The department filter is an inbox view. Staff permissions are scoped by property.
+
+## Test staff dispatch
+
+Open two staff sessions assigned to the same property and send a guest request. In **Open**, requests appear oldest first. Claim it from one session, verify it appears in **Mine**, and check that the other session cannot complete it. Release it so another staff member can claim it under **Unassigned**, then complete it and verify the guest sees **Completed**. The guest sees **In progress** during a handoff. Older in-progress requests without an owner can be claimed from **Unassigned**.
+
+## Enable the hotel manager dashboard
+
+Apply `202612100005_hotel_operations.sql` after the dispatch migration. An existing property staff user can be given manager access in Supabase SQL Editor:
+
+```sql
+insert into public.property_managers (user_id, property_slug)
+values ('<auth-user-id>', 'demo-hotel')
+on conflict do nothing;
+```
+
+Sign in at `/staff` and open `/dashboard` in the same browser. Add a room, then check that it appears under **Rooms and guest links** in the staff workspace. Start a stay there, send a guest request, and verify that the dashboard reflects room occupancy and department workload. The dashboard refreshes every ten seconds. The 24-hour completion count uses completion timestamps recorded by dispatch.
+
+## Onboard a hotel from the platform workspace
+
+Apply `202612100006_platform_onboarding.sql` after hotel operations. It registers existing hotels from room and staff data. Grant platform access to your existing Supabase Auth user in SQL Editor:
+
+```sql
+insert into public.platform_admins (user_id)
+values ('<your-auth-user-id>')
+on conflict do nothing;
+```
+
+Sign in through `/staff`, then open `/platform`. Enter the hotel name and slug and the UID of an existing Supabase Auth user who will manage that hotel. Creating the hotel grants that user staff and manager access to the new property in one transaction. They can sign in separately, open `/dashboard`, add a room, and start the first stay from `/staff`. Platform access alone does not assign hotel staff access.
