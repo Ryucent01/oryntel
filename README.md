@@ -19,7 +19,7 @@ npm run dev
 | `/dashboard` | Property administration |
 | `/platform` | Oryntel platform administration |
 
-The dashboard and platform pages display planned features. The guest and staff pages support the demo towel workflow when connected to Supabase.
+The guest, staff, and hotel dashboard pages connect to Supabase. The platform admin page shows planned features.
 
 Copy `.env.example` to `.env.local` when a Supabase project is available. Use its publishable key. The shells run without credentials. The server client can write auth cookies in Server Actions or Route Handlers.
 
@@ -37,7 +37,7 @@ To export the demo UI for static hosting, run `ORYNTEL_STATIC_PREVIEW=1 npm run 
 
 ## Test stay-based guest access
 
-1. For a fresh development Supabase project, run all files in `supabase/migrations/` in filename order. For a project already running the towel demo, apply the remaining migrations in order. If request categories are already working, apply only `202612100004_staff_dispatch.sql`. Existing requests become Extra towels and keep their current status. Use this branch with the upgraded database.
+1. For a fresh development Supabase project, run all files in `supabase/migrations/` in filename order. For a project already running the towel demo, apply the remaining migrations in order. If dispatch is already working, apply only `202612100005_hotel_operations.sql`. Existing requests become Extra towels and keep their current status. Use this branch with the upgraded database.
 2. When creating a new demo staff user in Supabase Auth, assign it to the demo property with the SQL editor:
 
    ```sql
@@ -58,3 +58,15 @@ Open an active guest link and send requests from the menu. Extra towels and Room
 ## Test staff dispatch
 
 Open two staff sessions assigned to the same property and send a guest request. In **Open**, requests appear oldest first. Claim it from one session, verify it appears in **Mine**, and check that the other session cannot complete it. Release it so another staff member can claim it under **Unassigned**, then complete it and verify the guest sees **Completed**. The guest sees **In progress** during a handoff. Older in-progress requests without an owner can be claimed from **Unassigned**.
+
+## Enable the hotel manager dashboard
+
+Apply `202612100005_hotel_operations.sql` after the dispatch migration. An existing property staff user can be given manager access in Supabase SQL Editor:
+
+```sql
+insert into public.property_managers (user_id, property_slug)
+values ('<auth-user-id>', 'demo-hotel')
+on conflict do nothing;
+```
+
+Sign in at `/staff` and open `/dashboard` in the same browser. Add a room, then check that it appears under **Rooms and guest links** in the staff workspace. Start a stay there, send a guest request, and verify that the dashboard reflects room occupancy and department workload. The dashboard refreshes every ten seconds. The 24-hour completion count uses completion timestamps recorded by dispatch.

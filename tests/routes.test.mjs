@@ -43,3 +43,8 @@ test("guest and staff can find the request workflow", async () => {
   assert.match(await guest.text(), /Guest services/);
   assert.match(await staff.text(), /inbox-heading/);
 });
+
+test("hotel dashboard renders its connection state", async () => {
+  const response = await fetch(origin + "/dashboard");
+  assert.match(await response.text(), /awaiting a database connection|Checking your session/);
+});
