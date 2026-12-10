@@ -1,8 +1,12 @@
-import { AreaShell } from "@/components/area-shell";
-import { areas } from "@/lib/areas";
+import { PlatformOnboarding } from "@/components/platform-onboarding";
 
 export const metadata = { title: "Platform admin" };
 
 export default function Page() {
-  return <AreaShell area={areas[3]} />;
+  return (
+    <section>
+      <h1 className="text-3xl font-semibold tracking-tight sm:text-5xl">Platform admin</h1>
+      <PlatformOnboarding />
+    </section>
+  );
 }
