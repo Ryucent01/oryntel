@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+const origin = process.env.ORYNTEL_TEST_URL ?? "http://localhost:3000";
+
+for (const [path, heading] of [
+  ["/", "Guest services and hotel operations"],
+  ["/stay/demo-hotel", "Make yourself at home."],
+  ["/staff", "Staff workspace"],
+  ["/dashboard", "Hotel dashboard"],
+  ["/platform", "Platform admin"],
+]) {
+  test(path, async () => {
+    const response = await fetch(origin + path);
+    assert.equal(response.status, 200);
+    assert.ok((await response.text()).includes(heading));
+  });
+}
+
+test("unknown properties return 404", async () => {
+  const response = await fetch(origin + "/stay/unknown");
+  assert.equal(response.status, 404);
+});
+
+test("PWA manifest launches the guest stay", async () => {
+  const response = await fetch(origin + "/manifest.webmanifest");
+  assert.equal(response.status, 200);
+  const manifest = await response.json();
+  assert.equal(manifest.start_url, "/stay/demo-hotel");
+  assert.equal(manifest.display, "standalone");
+  for (const icon of manifest.icons) {
+    const asset = await fetch(origin + icon.src);
+    assert.equal(asset.status, 200);
+    assert.match(asset.headers.get("content-type"), /image\/png/);
+  }
+});
