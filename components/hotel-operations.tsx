@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { DepartmentReport } from "@/components/department-report";
 import { GuestInformationEditor } from "@/components/guest-information-editor";
 import { HotelTeam } from "@/components/hotel-team";
 import { buttonVariants } from "@/components/ui/button";
@@ -24,6 +25,8 @@ const client = process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_S
   : null;
 
 export function HotelOperations() {
+  const sections = ["Overview", "Rooms", "Team", "Guest information", "Reports"] as const;
+  const [section, setSection] = useState<(typeof sections)[number]>("Overview");
   const [staffId, setStaffId] = useState<string | null | undefined>(undefined);
   const lastStaffId = useRef<string | null | undefined>(undefined);
   const [properties, setProperties] = useState<string[] | null>(null);
@@ -140,6 +143,12 @@ export function HotelOperations() {
       {property && !operations && !error && <p role="status">Loading hotel operations…</p>}
       {operations && property && (
         <>
+          <nav className="flex flex-wrap gap-2" aria-label="Hotel dashboard views">
+            {sections.map((item) => (
+              <button key={item} aria-pressed={section === item} className={buttonVariants({ variant: section === item ? "default" : "outline" })} onClick={() => setSection(item)}>{item}</button>
+            ))}
+          </nav>
+          <div hidden={section !== "Overview"} className="space-y-5">
           <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               ["Open requests", operations.open_count],
@@ -180,7 +189,8 @@ export function HotelOperations() {
             ) : <p className="mt-2 text-muted-foreground">No open requests.</p>}
             <Link href="/staff" className="mt-3 inline-block font-medium text-primary underline">Open staff dispatch</Link>
           </section>
-          <section className="rounded-xl border border-border bg-white p-5">
+          </div>
+          <section hidden={section !== "Rooms"} className="rounded-xl border border-border bg-white p-5">
             <h2 className="text-xl font-semibold">Rooms</h2>
             <form className="mt-3 flex flex-wrap items-end gap-3" onSubmit={addRoom}>
               <label className="grid gap-1">Room name or number<input name="room" required maxLength={12} pattern="[A-Za-z0-9][A-Za-z0-9\x2D]{0,11}" title="Use up to 12 letters, digits, or hyphens." className="rounded-lg border border-border px-3 py-2" /></label>
@@ -191,8 +201,9 @@ export function HotelOperations() {
               {operations.rooms.map((room) => <li key={room.room} className="flex justify-between gap-3 rounded-lg border border-border px-3 py-2"><span>Room {room.room}</span><span className="text-muted-foreground">{room.occupied ? "Occupied" : "Vacant"}</span></li>)}
             </ul>
           </section>
-          <GuestInformationEditor key={`info-${property}`} property={property} />
-          <HotelTeam key={property} property={property} />
+          {section === "Guest information" && <GuestInformationEditor key={`info-${property}`} property={property} />}
+          {section === "Team" && <HotelTeam key={property} property={property} />}
+          {section === "Reports" && <DepartmentReport key={`report-${property}`} property={property} />}
         </>
       )}
     </div>

@@ -104,3 +104,7 @@ Use a production build on localhost or HTTPS to try the home-screen flow. On an 
 ## Staff workspace
 
 Choose a property in `/staff`. Use **Rooms** for check-in, guest links, and checkout. Use **Dispatch** for department queues, claiming, handoffs, ETA updates, and completion. Expand **Request history** to see recent activity. Existing requests retain their original submission time and any recorded completion time. Other activity begins recording after the workspace migration.
+
+## Hotel dashboard
+
+Select a property on `/dashboard`. **Overview** shows live occupancy, workload, and overdue requests. **Rooms**, **Team**, and **Guest information** manage the property. **Reports** shows department completions, average turnaround, and how many requests met their latest ETA over the preceding 24 hours, 7 days, or 30 days. Download the selected report as CSV. Legacy completions without a recorded completion timestamp are excluded from the date-based report.
