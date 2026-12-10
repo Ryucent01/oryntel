@@ -86,3 +86,7 @@ Sign in through `/staff`, then open `/platform`. Enter the hotel name and slug a
 ## Manage a property team
 
 After applying the pending migrations, sign in as a property manager and open **Property team** on `/dashboard`. Add an existing Supabase Auth user by UID and display name. That account can sign in to `/staff` for the assigned property. Removing access returns their open assignments to the queue and preserves completed requests. Manager memberships are protected from removal through this screen.
+
+## Track promised request times
+
+After applying the pending migrations, claim a request in `/staff`, choose an ETA, and select **Share ETA**. The guest sees the estimated time on their stay page. **Overdue** shows open requests past their promised time. A handoff keeps the existing promise until the next owner updates it. Completed requests retain their promised time in staff history.

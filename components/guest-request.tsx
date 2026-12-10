@@ -5,7 +5,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { loadCategories, type Category } from "@/lib/request-categories";
 import { createClient } from "@/lib/supabase/browser";
 
-type Stay = { room: string; requests: { id: string; status: string; category_code: string }[] };
+type Stay = { room: string; requests: { id: string; status: string; category_code: string; promised_at: string | null }[] };
 const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 const tokenPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -133,7 +133,12 @@ export function GuestRequest({ property }: { property: string }) {
           <p role="status" className="mt-2 text-sm">{submitMessage}</p>
           <ul className="mt-4 grid gap-2" aria-label="Request status" aria-live="polite">
             {stay.requests.map((request) => (
-              <li key={request.id}>{categories.find((item) => item.code === request.category_code)?.label ?? "Guest request"} · {request.status}</li>
+              <li key={request.id}>
+                {categories.find((item) => item.code === request.category_code)?.label ?? "Guest request"} · {request.status}
+                {request.promised_at && request.status !== "Completed" && (
+                  <p className="text-sm text-muted-foreground">Estimated by <time dateTime={request.promised_at}>{new Date(request.promised_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time></p>
+                )}
+              </li>
             ))}
           </ul>
         </>

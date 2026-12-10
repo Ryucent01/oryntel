@@ -7,8 +7,8 @@ import { createClient } from "@/lib/supabase/browser";
 
 type Room = { property_slug: string; room: string };
 type Stay = Room & { id: string; guest_token: string };
-type GuestRequest = Room & { id: string; status: string; category_code: string; assigned_to: string | null; created_at: string; completed_at: string | null };
-const queueViews = ["Open", "Unassigned", "Mine", "Completed"] as const;
+type GuestRequest = Room & { id: string; status: string; category_code: string; assigned_to: string | null; created_at: string; completed_at: string | null; promised_at: string | null };
+const queueViews = ["Open", "Unassigned", "Mine", "Overdue", "Completed"] as const;
 type QueueView = (typeof queueViews)[number];
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const client = process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
@@ -21,6 +21,7 @@ function guestLink(stay: Stay) {
 
 export function StaffInbox() {
   const [staffId, setStaffId] = useState<string | null>(null);
+  const [checkedAt, setCheckedAt] = useState("");
   const [view, setView] = useState<QueueView>("Open");
   const [rooms, setRooms] = useState<Room[]>([]);
   const [stays, setStays] = useState<Stay[]>([]);
@@ -58,10 +59,13 @@ export function StaffInbox() {
       try {
         const menu = await loadCategories(backend);
         let inboxQuery = backend.from("guest_requests")
-          .select("id, property_slug, room, status, category_code, assigned_to, created_at, completed_at");
+          .select("id, property_slug, room, status, category_code, assigned_to, created_at, completed_at, promised_at");
+        const now = new Date().toISOString();
         if (view === "Completed") {
           inboxQuery = inboxQuery.eq("status", "Completed")
             .order("completed_at", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false });
+        } else if (view === "Overdue") {
+          inboxQuery = inboxQuery.neq("status", "Completed").lt("promised_at", now).order("promised_at");
         } else {
           inboxQuery = inboxQuery.neq("status", "Completed").order("created_at");
         }
@@ -78,6 +82,7 @@ export function StaffInbox() {
         setRooms(roomList.data);
         setStays(stayList.data);
         setRequests(inbox.data);
+        setCheckedAt(now);
         setCategories(menu);
         setLoaded(true);
       } catch {
@@ -119,6 +124,18 @@ export function StaffInbox() {
 
   const departments = [...new Set(categories.map((item) => item.department))];
   const categoryByCode = new Map(categories.map((item) => [item.code, item]));
+  function promiseTime(event: FormEvent<HTMLFormElement>, request: GuestRequest) {
+    event.preventDefault();
+    if (!client) return;
+    const backend = client;
+    const minutes = Number(new FormData(event.currentTarget).get("minutes"));
+    void act(async () => {
+      const { data, error } = await backend.rpc("set_request_promise", { p_id: request.id, p_minutes: minutes });
+      if (error) throw error;
+      return data ? "Promised time shared with guest." : "This request changed or is unavailable. Refreshing.";
+    });
+  }
+
   function dispatch(request: GuestRequest, action: "claim" | "release" | "complete") {
     if (!client) return;
     const backend = client;
@@ -220,6 +237,7 @@ export function StaffInbox() {
               const category = categoryByCode.get(request.category_code);
               const mine = request.assigned_to === staffId;
               const complete = request.status === "Completed";
+              const overdue = !complete && request.promised_at && new Date(request.promised_at) < new Date(checkedAt);
               return (
                 <li key={request.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border p-4">
                   <div>
@@ -229,11 +247,25 @@ export function StaffInbox() {
                       {complete ? "Received" : mine ? "Assigned to you · Received" : request.assigned_to ? "Claimed by staff · Received" : "Unassigned · Received"}{" "}
                       <time dateTime={request.created_at}>{dateFormat.format(new Date(request.created_at))}</time>
                     </p>
+                    {request.promised_at && (
+                      <p className={overdue ? "text-sm font-semibold text-red-800" : "text-sm text-muted-foreground"}>
+                        {overdue ? "Overdue · Promised for" : "Promised for"}{" "}
+                        <time dateTime={request.promised_at}>{dateFormat.format(new Date(request.promised_at))}</time>
+                      </p>
+                    )}
                     {request.completed_at && <p className="text-sm text-muted-foreground">Completed <time dateTime={request.completed_at}>{dateFormat.format(new Date(request.completed_at))}</time></p>}
                   </div>
                   {!complete && !request.assigned_to && <button className={buttonVariants()} disabled={busy} onClick={() => dispatch(request, "claim")}>Claim request</button>}
                   {!complete && mine && (
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap items-end gap-2">
+                      <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => promiseTime(event, request)}>
+                        <label className="grid gap-1 text-sm">ETA
+                          <select name="minutes" defaultValue="15" className="min-h-11 rounded-lg border border-border px-2">
+                            {[5, 10, 15, 30, 60, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes} min</option>)}
+                          </select>
+                        </label>
+                        <button className={buttonVariants({ variant: "outline" })} disabled={busy}>{request.promised_at ? "Update ETA" : "Share ETA"}</button>
+                      </form>
                       <button className={buttonVariants({ variant: "outline" })} disabled={busy} onClick={() => dispatch(request, "release")}>Release</button>
                       <button className={buttonVariants()} disabled={busy} onClick={() => dispatch(request, "complete")}>Complete</button>
                     </div>
