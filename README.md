@@ -37,7 +37,7 @@ To export the demo UI for static hosting, run `ORYNTEL_STATIC_PREVIEW=1 npm run 
 
 ## Test stay-based guest access
 
-1. For a fresh development Supabase project, run all files in `supabase/migrations/` in filename order. For a project already running the towel demo, apply the remaining migrations in order. If hotel operations is already working, apply only `202612100006_platform_onboarding.sql`. Existing requests become Extra towels and keep their current status. Use this branch with the upgraded database.
+1. For a fresh development Supabase project, run all files in `supabase/migrations/` in filename order. For a project already running the towel demo, apply the remaining migrations in order. For an existing project, apply pending migrations in order, starting after the last one already applied. Existing requests become Extra towels and keep their current status. Use this branch with the upgraded database.
 2. When creating a new demo staff user in Supabase Auth, assign it to the demo property with the SQL editor:
 
    ```sql
@@ -82,3 +82,7 @@ on conflict do nothing;
 ```
 
 Sign in through `/staff`, then open `/platform`. Enter the hotel name and slug and the UID of an existing Supabase Auth user who will manage that hotel. Creating the hotel grants that user staff and manager access to the new property in one transaction. They can sign in separately, open `/dashboard`, add a room, and start the first stay from `/staff`. Platform access alone does not assign hotel staff access.
+
+## Manage a property team
+
+After applying the pending migrations, sign in as a property manager and open **Property team** on `/dashboard`. Add an existing Supabase Auth user by UID and display name. That account can sign in to `/staff` for the assigned property. Removing access returns their open assignments to the queue and preserves completed requests. Manager memberships are protected from removal through this screen.

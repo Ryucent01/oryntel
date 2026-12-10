@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { HotelTeam } from "@/components/hotel-team";
 import { buttonVariants } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/browser";
 
@@ -171,6 +172,7 @@ export function HotelOperations() {
               {operations.rooms.map((room) => <li key={room.room} className="flex justify-between gap-3 rounded-lg border border-border px-3 py-2"><span>Room {room.room}</span><span className="text-muted-foreground">{room.occupied ? "Occupied" : "Vacant"}</span></li>)}
             </ul>
           </section>
+          <HotelTeam key={property} property={property} />
         </>
       )}
     </div>
