@@ -7,7 +7,10 @@ import { createClient } from "@/lib/supabase/browser";
 
 type Room = { property_slug: string; room: string };
 type Stay = Room & { id: string; guest_token: string };
-type GuestRequest = Room & { id: string; status: string; category_code: string };
+type GuestRequest = Room & { id: string; status: string; category_code: string; assigned_to: string | null; created_at: string; completed_at: string | null };
+const queueViews = ["Open", "Unassigned", "Mine", "Completed"] as const;
+type QueueView = (typeof queueViews)[number];
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const client = process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
   ? createClient()
   : null;
@@ -17,7 +20,8 @@ function guestLink(stay: Stay) {
 }
 
 export function StaffInbox() {
-  const [signedIn, setSignedIn] = useState(false);
+  const [staffId, setStaffId] = useState<string | null>(null);
+  const [view, setView] = useState<QueueView>("Open");
   const [rooms, setRooms] = useState<Room[]>([]);
   const [stays, setStays] = useState<Stay[]>([]);
   const [requests, setRequests] = useState<GuestRequest[]>([]);
@@ -31,7 +35,7 @@ export function StaffInbox() {
   useEffect(() => {
     if (!client) return;
     const { data } = client.auth.onAuthStateChange((_event, session) => {
-      setSignedIn(Boolean(session));
+      setStaffId(session?.user.id ?? null);
       if (!session) {
         setRooms([]);
         setStays([]);
@@ -43,7 +47,8 @@ export function StaffInbox() {
   }, []);
 
   useEffect(() => {
-    if (!signedIn || !client) return;
+    if (!staffId || !client) return;
+    const userId = staffId;
     const backend = client;
     let active = true;
     let loading = false;
@@ -52,13 +57,21 @@ export function StaffInbox() {
       loading = true;
       try {
         const menu = await loadCategories(backend);
-        const inboxQuery = backend.from("guest_requests")
-          .select("id, property_slug, room, status, category_code")
-          .order("created_at", { ascending: false }).limit(50);
+        let inboxQuery = backend.from("guest_requests")
+          .select("id, property_slug, room, status, category_code, assigned_to, created_at, completed_at");
+        if (view === "Completed") {
+          inboxQuery = inboxQuery.eq("status", "Completed")
+            .order("completed_at", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false });
+        } else {
+          inboxQuery = inboxQuery.neq("status", "Completed").order("created_at");
+        }
+        if (view === "Unassigned") inboxQuery = inboxQuery.is("assigned_to", null);
+        if (view === "Mine") inboxQuery = inboxQuery.eq("assigned_to", userId);
+        if (department) inboxQuery = inboxQuery.in("category_code", menu.filter((item) => item.department === department).map((item) => item.code));
         const [roomList, stayList, inbox] = await Promise.all([
           backend.from("hotel_rooms").select("property_slug, room").order("property_slug").order("room"),
           backend.from("hotel_stays").select("id, property_slug, room, guest_token").is("checked_out_at", null),
-          department ? inboxQuery.in("category_code", menu.filter((item) => item.department === department).map((item) => item.code)) : inboxQuery,
+          inboxQuery.order("id").limit(50),
         ]);
         if (!active) return;
         if (roomList.error || stayList.error || inbox.error) throw new Error("Load failed");
@@ -76,7 +89,7 @@ export function StaffInbox() {
     void load();
     const timer = window.setInterval(load, 5000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [signedIn, refresh, department]);
+  }, [staffId, refresh, department, view]);
 
   async function act(action: () => Promise<string>) {
     setBusy(true);
@@ -106,22 +119,31 @@ export function StaffInbox() {
 
   const departments = [...new Set(categories.map((item) => item.department))];
   const categoryByCode = new Map(categories.map((item) => [item.code, item]));
-  const visibleRequests = department
-    ? requests.filter((item) => categoryByCode.get(item.category_code)?.department === department)
-    : requests;
+  function dispatch(request: GuestRequest, action: "claim" | "release" | "complete") {
+    if (!client) return;
+    const backend = client;
+    void act(async () => {
+      const { data, error } = await backend.rpc("dispatch_guest_request", { p_id: request.id, p_action: action });
+      if (error) throw error;
+      if (!data) return "This request changed or is unavailable. Refreshing the queue.";
+      if (action === "claim") return "Request claimed.";
+      if (action === "release") return "Request returned to the unassigned queue.";
+      return "Request completed.";
+    });
+  }
 
   return (
     <section className="mt-6 rounded-2xl border border-border bg-white p-6" aria-labelledby="inbox-heading">
       <h2 id="inbox-heading" className="text-xl font-semibold">Front desk</h2>
       {!client && <p className="mt-2">The workspace is awaiting a database connection.</p>}
-      {client && !signedIn && (
+      {client && !staffId && (
         <form className="mt-4 grid max-w-sm gap-3" onSubmit={signIn}>
           <label className="grid gap-1">Staff email<input name="email" type="email" autoComplete="username" className="rounded-lg border border-border px-3 py-2" required /></label>
           <label className="grid gap-1">Password<input name="password" type="password" autoComplete="current-password" className="rounded-lg border border-border px-3 py-2" required /></label>
           <button className={buttonVariants()} disabled={busy}>Sign in</button>
         </form>
       )}
-      {client && signedIn && (
+      {client && staffId && (
         <>
           <button className={buttonVariants({ variant: "outline" }) + " mt-3"} disabled={busy} onClick={() => act(async () => {
             const { error } = await client.auth.signOut();
@@ -131,7 +153,8 @@ export function StaffInbox() {
           {loaded && !rooms.length && <p className="mt-4">No rooms are available for your staff account.</p>}
           {rooms.length > 0 && (
             <>
-              <h3 className="mt-6 text-lg font-semibold">Rooms</h3>
+              <details className="mt-6">
+              <summary className="cursor-pointer text-lg font-semibold">Rooms and guest links</summary>
               <ul className="mt-3 grid gap-3">
                 {rooms.map((room) => {
                   const stay = stays.find((item) => item.property_slug === room.property_slug && item.room === room.room);
@@ -164,9 +187,20 @@ export function StaffInbox() {
                   );
                 })}
               </ul>
+              </details>
             </>
           )}
-          <h3 className="mt-6 text-lg font-semibold">Guest requests</h3>
+          <h3 className="mt-6 text-lg font-semibold">Dispatch queue</h3>
+          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Queue view">
+            {queueViews.map((item) => (
+              <button key={item} aria-pressed={view === item} className={buttonVariants({ variant: view === item ? "default" : "outline" })} onClick={() => {
+                if (view === item) return;
+                setRequests([]);
+                setLoaded(false);
+                setView(item);
+              }}>{item}</button>
+            ))}
+          </div>
           {departments.length > 0 && (
             <label className="mt-3 grid max-w-xs gap-1">
               Department
@@ -180,18 +214,33 @@ export function StaffInbox() {
               </select>
             </label>
           )}
-          {loaded && !visibleRequests.length && <p className="mt-2 text-muted-foreground">No requests in this view.</p>}
+          {loaded && !requests.length && <p className="mt-2 text-muted-foreground">No requests in this view.</p>}
           <ul className="mt-3 grid gap-3">
-            {visibleRequests.map((request) => (
-              <li key={request.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4">
-                <div><p className="font-semibold">{categoryByCode.get(request.category_code)?.label ?? "Guest request"} · Room {request.room}</p><p className="text-muted-foreground">{request.property_slug} · {categoryByCode.get(request.category_code)?.department ?? "Unassigned"} · {request.status}</p></div>
-                {request.status !== "Completed" && <button className={buttonVariants()} disabled={busy} onClick={() => act(async () => {
-                  const { data, error } = await client.rpc("advance_towel_request", { p_id: request.id, p_current: request.status });
-                  if (error) throw error;
-                  return data ? "" : "The request changed or is unavailable. Refreshing.";
-                })}>{request.status === "Submitted" ? "Mark in progress" : "Mark completed"}</button>}
-              </li>
-            ))}
+            {requests.map((request) => {
+              const category = categoryByCode.get(request.category_code);
+              const mine = request.assigned_to === staffId;
+              const complete = request.status === "Completed";
+              return (
+                <li key={request.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border p-4">
+                  <div>
+                    <p className="font-semibold">{category?.label ?? "Guest request"} · Room {request.room}</p>
+                    <p className="text-muted-foreground">{request.property_slug} · {category?.department} · {request.status}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {complete ? "Received" : mine ? "Assigned to you · Received" : request.assigned_to ? "Claimed by staff · Received" : "Unassigned · Received"}{" "}
+                      <time dateTime={request.created_at}>{dateFormat.format(new Date(request.created_at))}</time>
+                    </p>
+                    {request.completed_at && <p className="text-sm text-muted-foreground">Completed <time dateTime={request.completed_at}>{dateFormat.format(new Date(request.completed_at))}</time></p>}
+                  </div>
+                  {!complete && !request.assigned_to && <button className={buttonVariants()} disabled={busy} onClick={() => dispatch(request, "claim")}>Claim request</button>}
+                  {!complete && mine && (
+                    <div className="flex flex-wrap gap-2">
+                      <button className={buttonVariants({ variant: "outline" })} disabled={busy} onClick={() => dispatch(request, "release")}>Release</button>
+                      <button className={buttonVariants()} disabled={busy} onClick={() => dispatch(request, "complete")}>Complete</button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </>
       )}
