@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: "Oryntel",
     short_name: "Oryntel",
-    start_url: "/stay/demo-hotel",
+    start_url: "/stay",
     scope: "/",
     display: "standalone",
     background_color: "#f4f8f6",

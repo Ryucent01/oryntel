@@ -94,3 +94,9 @@ After applying the pending migrations, claim a request in `/staff`, choose an ET
 ## Review guest promises
 
 The manager dashboard shows currently overdue requests by department and the number of requests completed within the latest ETA shared with the guest over the past 24 hours. Requests without an ETA are excluded from the promise metric. Managers can use the staff dispatch **Overdue** view to act on the backlog.
+
+## Guest portal and home-screen access
+
+Once the pending migrations are applied, a manager can save hotel information from `/dashboard`. A guest with an active stay link can see the hotel information, send service requests, and track status and ETAs.
+
+Use a production build on localhost or HTTPS to try the home-screen flow. On an active stay page, use **Add to Home Screen** and remember the stay only on a device you control. The installed app opens `/stay`. If the installed app has separate browser storage, paste the original stay link once and remember it there. **Forget shortcut** removes the saved link from that browser. Checkout immediately revokes access on the server.

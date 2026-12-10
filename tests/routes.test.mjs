@@ -5,7 +5,8 @@ const origin = process.env.ORYNTEL_TEST_URL ?? "http://localhost:3000";
 
 for (const [path, heading] of [
   ["/", "Guest services and hotel operations"],
-  ["/stay/demo-hotel", "Make yourself at home."],
+  ["/stay", "Open your stay"],
+  ["/stay/demo-hotel", "Guest services"],
   ["/staff", "Staff workspace"],
   ["/dashboard", "Hotel dashboard"],
   ["/platform", "Platform admin"],
@@ -26,7 +27,7 @@ test("PWA manifest launches the guest stay", async () => {
   const response = await fetch(origin + "/manifest.webmanifest");
   assert.equal(response.status, 200);
   const manifest = await response.json();
-  assert.equal(manifest.start_url, "/stay/demo-hotel");
+  assert.equal(manifest.start_url, "/stay");
   assert.equal(manifest.display, "standalone");
   for (const icon of manifest.icons) {
     const asset = await fetch(origin + icon.src);

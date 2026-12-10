@@ -1,17 +1,17 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { StayShortcut } from "@/components/stay-shortcut";
+import { forgetStay, stayToken } from "@/lib/stay-link";
 import { buttonVariants } from "@/components/ui/button";
 import { loadCategories, type Category } from "@/lib/request-categories";
 import { createClient } from "@/lib/supabase/browser";
 
-type Stay = { room: string; requests: { id: string; status: string; category_code: string; promised_at: string | null }[] };
+type Stay = { room: string; hotel_name: string; hotel_info: string; requests: { id: string; status: string; category_code: string; promised_at: string | null }[] };
 const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
-const tokenPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 function readToken() {
-  const value = new URLSearchParams(window.location.hash.slice(1)).get("stay");
-  return value && tokenPattern.test(value) ? value : "";
+  return stayToken(window.location.hash);
 }
 
 export function GuestRequest({ property }: { property: string }) {
@@ -48,6 +48,7 @@ export function GuestRequest({ property }: { property: string }) {
         const { data, error } = await client.rpc("guest_stay_status", { p_token: token, p_property: property });
         if (error) throw error;
         if (!active || readToken() !== token) return;
+        if (!data) forgetStay(`/stay/${property}#stay=${token}`);
         setStay(data);
         setStayMessage(data ? "" : "This stay link has expired or is invalid.");
       } catch {
@@ -109,12 +110,16 @@ export function GuestRequest({ property }: { property: string }) {
   }
 
   return (
-    <section className="mt-6 rounded-2xl border border-border bg-white p-6" aria-labelledby="request-heading">
-      <h2 id="request-heading" className="text-xl font-semibold">Guest services</h2>
+    <section className="mx-auto max-w-3xl space-y-4 rounded-2xl border border-border bg-white p-6" aria-labelledby="request-heading">
+      <div>
+        {stay && <p className="font-medium text-primary">{stay.hotel_name}</p>}
+        <h1 id="request-heading" className="text-3xl font-semibold tracking-tight">Guest services</h1>
+      </div>
       <div className="mt-2" aria-live="polite">
         {!configured && <p>Guest requests are awaiting a database connection.</p>}
         {configured && !token && <p>Open the stay link provided by the front desk.</p>}
         {stayMessage && <p>{stayMessage}</p>}
+        {!stay && <Link href="/stay" className="text-primary underline">Open a stay link</Link>}
         {stay && <p className="text-muted-foreground">Room {stay.room}</p>}
       </div>
       {stay && (
@@ -131,7 +136,9 @@ export function GuestRequest({ property }: { property: string }) {
             </form>
           )}
           <p role="status" className="mt-2 text-sm">{submitMessage}</p>
-          <ul className="mt-4 grid gap-2" aria-label="Request status" aria-live="polite">
+          <h2 className="font-semibold">Your requests</h2>
+          {!stay.requests.length && <p className="text-sm text-muted-foreground">No requests yet.</p>}
+          <ul className="grid gap-2" aria-label="Request status" aria-live="polite">
             {stay.requests.map((request) => (
               <li key={request.id}>
                 {categories.find((item) => item.code === request.category_code)?.label ?? "Guest request"} · {request.status}
@@ -141,8 +148,13 @@ export function GuestRequest({ property }: { property: string }) {
               </li>
             ))}
           </ul>
+          <section className="rounded-xl border border-border p-4">
+            <h2 className="font-semibold">Hotel information</h2>
+            <p className="mt-2 whitespace-pre-wrap break-words text-muted-foreground">{stay.hotel_info || "Contact the front desk for hotel information."}</p>
+          </section>
         </>
       )}
+      <StayShortcut path={stay ? `/stay/${property}#stay=${token}` : null} />
     </section>
   );
 }
