@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { RequestActivity } from "@/components/request-activity";
 import { buttonVariants } from "@/components/ui/button";
 import { loadCategories, type Category } from "@/lib/request-categories";
 import { createClient } from "@/lib/supabase/browser";
@@ -20,7 +21,12 @@ function guestLink(stay: Stay) {
 }
 
 export function StaffInbox() {
-  const [staffId, setStaffId] = useState<string | null>(null);
+  const [staffId, setStaffId] = useState<string | null | undefined>(undefined);
+  const lastStaffId = useRef<string | null | undefined>(undefined);
+  const [workspace, setWorkspace] = useState<"Dispatch" | "Rooms">("Dispatch");
+  const [properties, setProperties] = useState<string[]>([]);
+  const [selection, setSelection] = useState("");
+  const property = properties.includes(selection) ? selection : properties[0];
   const [checkedAt, setCheckedAt] = useState("");
   const [view, setView] = useState<QueueView>("Open");
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -36,13 +42,16 @@ export function StaffInbox() {
   useEffect(() => {
     if (!client) return;
     const { data } = client.auth.onAuthStateChange((_event, session) => {
-      setStaffId(session?.user.id ?? null);
-      if (!session) {
-        setRooms([]);
-        setStays([]);
-        setRequests([]);
-        setLoaded(false);
-      }
+      const nextId = session?.user.id ?? null;
+      if (lastStaffId.current === nextId) return;
+      lastStaffId.current = nextId;
+      setStaffId(nextId);
+      setRooms([]);
+      setStays([]);
+      setRequests([]);
+      setProperties([]);
+      setSelection("");
+      setLoaded(false);
     });
     return () => data.subscription.unsubscribe();
   }, []);
@@ -57,9 +66,23 @@ export function StaffInbox() {
       if (loading) return;
       loading = true;
       try {
+        const { data: assignments, error: assignmentError } = await backend.from("property_staff")
+          .select("property_slug").eq("user_id", userId).order("property_slug");
+        if (assignmentError) throw assignmentError;
+        if (!active) return;
+        const slugs = assignments.map((item) => item.property_slug);
+        const selected = slugs.includes(selection) ? selection : slugs[0];
+        if (!selected) {
+          setProperties(slugs);
+          setRooms([]);
+          setStays([]);
+          setRequests([]);
+          setLoaded(true);
+          return;
+        }
         const menu = await loadCategories(backend);
         let inboxQuery = backend.from("guest_requests")
-          .select("id, property_slug, room, status, category_code, assigned_to, created_at, completed_at, promised_at");
+          .select("id, property_slug, room, status, category_code, assigned_to, created_at, completed_at, promised_at").eq("property_slug", selected);
         const now = new Date().toISOString();
         if (view === "Completed") {
           inboxQuery = inboxQuery.eq("status", "Completed")
@@ -73,12 +96,13 @@ export function StaffInbox() {
         if (view === "Mine") inboxQuery = inboxQuery.eq("assigned_to", userId);
         if (department) inboxQuery = inboxQuery.in("category_code", menu.filter((item) => item.department === department).map((item) => item.code));
         const [roomList, stayList, inbox] = await Promise.all([
-          backend.from("hotel_rooms").select("property_slug, room").order("property_slug").order("room"),
-          backend.from("hotel_stays").select("id, property_slug, room, guest_token").is("checked_out_at", null),
+          backend.from("hotel_rooms").select("property_slug, room").eq("property_slug", selected).order("room"),
+          backend.from("hotel_stays").select("id, property_slug, room, guest_token").eq("property_slug", selected).is("checked_out_at", null),
           inboxQuery.order("id").limit(50),
         ]);
         if (!active) return;
         if (roomList.error || stayList.error || inbox.error) throw new Error("Load failed");
+        setProperties(slugs);
         setRooms(roomList.data);
         setStays(stayList.data);
         setRequests(inbox.data);
@@ -94,7 +118,7 @@ export function StaffInbox() {
     void load();
     const timer = window.setInterval(load, 5000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [staffId, refresh, department, view]);
+  }, [staffId, refresh, department, view, selection]);
 
   async function act(action: () => Promise<string>) {
     setBusy(true);
@@ -153,7 +177,8 @@ export function StaffInbox() {
     <section className="mt-6 rounded-2xl border border-border bg-white p-6" aria-labelledby="inbox-heading">
       <h2 id="inbox-heading" className="text-xl font-semibold">Front desk</h2>
       {!client && <p className="mt-2">The workspace is awaiting a database connection.</p>}
-      {client && !staffId && (
+      {client && staffId === undefined && <p role="status" className="mt-2">Checking your session…</p>}
+      {client && staffId === null && (
         <form className="mt-4 grid max-w-sm gap-3" onSubmit={signIn}>
           <label className="grid gap-1">Staff email<input name="email" type="email" autoComplete="username" className="rounded-lg border border-border px-3 py-2" required /></label>
           <label className="grid gap-1">Password<input name="password" type="password" autoComplete="current-password" className="rounded-lg border border-border px-3 py-2" required /></label>
@@ -167,11 +192,28 @@ export function StaffInbox() {
             return error ? "Couldn’t sign out. Try again." : "";
           })}>Sign out</button>
           {!loaded && <p className="mt-4">Loading rooms and requests…</p>}
-          {loaded && !rooms.length && <p className="mt-4">No rooms are available for your staff account.</p>}
-          {rooms.length > 0 && (
+          {loaded && !property && <p className="mt-4">Your account has no assigned properties.</p>}
+          {property && (
             <>
-              <details className="mt-6">
-              <summary className="cursor-pointer text-lg font-semibold">Rooms and guest links</summary>
+              <label className="mt-4 grid max-w-xs gap-1">Property
+                <select className="rounded-lg border border-border px-3 py-2" value={property} disabled={busy} onChange={(event) => {
+                  setRooms([]);
+                  setStays([]);
+                  setRequests([]);
+                  setLoaded(false);
+                  setSelection(event.target.value);
+                }}>
+                  {properties.map((item) => <option key={item}>{item}</option>)}
+                </select>
+              </label>
+              <div className="mt-5 flex gap-2" role="group" aria-label="Staff workspace view">
+                {(["Dispatch", "Rooms"] as const).map((item) => (
+                  <button key={item} aria-pressed={workspace === item} className={buttonVariants({ variant: workspace === item ? "default" : "outline" })} onClick={() => setWorkspace(item)}>{item}</button>
+                ))}
+              </div>
+              <section hidden={workspace !== "Rooms"} className="mt-6">
+              <h3 className="text-lg font-semibold">Rooms and guest links</h3>
+              {loaded && !rooms.length && <p className="mt-2 text-muted-foreground">No rooms have been added to this property.</p>}
               <ul className="mt-3 grid gap-3">
                 {rooms.map((room) => {
                   const stay = stays.find((item) => item.property_slug === room.property_slug && item.room === room.room);
@@ -204,9 +246,8 @@ export function StaffInbox() {
                   );
                 })}
               </ul>
-              </details>
-            </>
-          )}
+              </section>
+              <section hidden={workspace !== "Dispatch"}>
           <h3 className="mt-6 text-lg font-semibold">Dispatch queue</h3>
           <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Queue view">
             {queueViews.map((item) => (
@@ -270,10 +311,14 @@ export function StaffInbox() {
                       <button className={buttonVariants()} disabled={busy} onClick={() => dispatch(request, "complete")}>Complete</button>
                     </div>
                   )}
+                  <RequestActivity requestId={request.id} revision={`${request.status}/${request.assigned_to}/${request.promised_at}`} />
                 </li>
               );
             })}
           </ul>
+              </section>
+            </>
+          )}
         </>
       )}
       <p role="status" className="mt-3 text-sm">{message}</p>

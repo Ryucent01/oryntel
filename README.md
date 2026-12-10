@@ -100,3 +100,7 @@ The manager dashboard shows currently overdue requests by department and the num
 Once the pending migrations are applied, a manager can save hotel information from `/dashboard`. A guest with an active stay link can see the hotel information, send service requests, and track status and ETAs.
 
 Use a production build on localhost or HTTPS to try the home-screen flow. On an active stay page, use **Add to Home Screen** and remember the stay only on a device you control. The installed app opens `/stay`. If the installed app has separate browser storage, paste the original stay link once and remember it there. **Forget shortcut** removes the saved link from that browser. Checkout immediately revokes access on the server.
+
+## Staff workspace
+
+Choose a property in `/staff`. Use **Rooms** for check-in, guest links, and checkout. Use **Dispatch** for department queues, claiming, handoffs, ETA updates, and completion. Expand **Request history** to see recent activity. Existing requests retain their original submission time and any recorded completion time. Other activity begins recording after the workspace migration.
