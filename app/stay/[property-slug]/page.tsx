@@ -11,6 +11,6 @@ export function generateStaticParams() {
 
 export default async function Page({ params }: { params: Promise<{ "property-slug": string }> }) {
   const { "property-slug": slug } = await params;
-  if (slug !== demoProperty.slug) notFound();
-  return <><AreaShell area={areas[0]} property={demoProperty.name} /><div className="mx-auto max-w-3xl"><GuestRequest /></div></>;
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) notFound();
+  return <><AreaShell area={areas[0]} property={slug === demoProperty.slug ? demoProperty.name : undefined} /><div className="mx-auto max-w-3xl"><GuestRequest property={slug} /></div></>;
 }

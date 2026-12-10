@@ -17,8 +17,8 @@ for (const [path, heading] of [
   });
 }
 
-test("unknown properties return 404", async () => {
-  const response = await fetch(origin + "/stay/unknown");
+test("malformed property slugs return 404", async () => {
+  const response = await fetch(origin + "/stay/invalid_slug");
   assert.equal(response.status, 404);
 });
 

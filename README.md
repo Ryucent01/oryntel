@@ -35,14 +35,18 @@ Run `npm test` in another terminal while the app is running. Set `ORYNTEL_TEST_U
 
 To export the demo UI for static hosting, run `ORYNTEL_STATIC_PREVIEW=1 npm run build`. The output is in `out/`. Use the normal server build for future live routes and Supabase operations.
 
-## Enable the demo towel workflow
+## Test stay-based guest access
 
-Apply `supabase/migrations/202612100001_guest_requests.sql` to a development Supabase project. Create an email/password user in Supabase Authentication and enroll its user ID as demo staff with the SQL editor:
+1. For a fresh development Supabase project, run both files in `supabase/migrations/` in filename order. For a project already running the towel demo, apply only `202612100002_stay_access.sql`. That migration carries over existing demo staff and preserves existing requests. Use this branch with the upgraded database.
+2. When creating a new demo staff user in Supabase Auth, assign it to the demo property with the SQL editor:
 
-```sql
-insert into public.staff_members (user_id) values ('<auth-user-id>');
-```
+   ```sql
+   insert into public.property_staff (user_id, property_slug)
+   values ('<auth-user-id>', 'demo-hotel');
+   ```
 
-Set both variables from `.env.example` in `.env.local` and restart Next.js. Open `/stay/demo-hotel` as the guest and `/staff` in another browser as staff. The guest requests towels for room 101. Staff sign in and advance the ticket twice. Guest status refreshes every five seconds and survives a page reload in the same browser. For a test QR, encode the guest page's HTTPS URL.
+3. Set both variables from `.env.example` in `.env.local` and run `npm run dev`. Sign in at `/staff`, start stays for rooms 101 and 102, and copy each guest link.
+4. Open the links in separate browser windows. Request towels in both, and verify the staff inbox routes each request to its room. Mark one completed and verify the status on that guest page.
+5. Check out one room. Verify the old link can no longer submit requests or read their status. The other room's link should still work.
 
-This workflow uses a fixed demo room. A real hotel rollout needs stay-based guest access, property-scoped staff assignments, and abuse controls on submissions.
+The link grants access to the stay until checkout. Share it with the intended guest. To test from a phone, use an HTTPS development or preview URL accessible from both devices. The browser needs a secure context to copy guest links and generate request IDs.
