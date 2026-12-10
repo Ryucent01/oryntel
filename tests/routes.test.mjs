@@ -35,11 +35,11 @@ test("PWA manifest launches the guest stay", async () => {
   }
 });
 
-test("guest and staff can find the towel workflow", async () => {
+test("guest and staff can find the request workflow", async () => {
   const [guest, staff] = await Promise.all([
     fetch(origin + "/stay/demo-hotel"),
     fetch(origin + "/staff"),
   ]);
-  assert.match(await guest.text(), /Extra towels/);
+  assert.match(await guest.text(), /Guest services/);
   assert.match(await staff.text(), /inbox-heading/);
 });

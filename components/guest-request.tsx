@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { buttonVariants } from "@/components/ui/button";
+import { loadCategories, type Category } from "@/lib/request-categories";
 import { createClient } from "@/lib/supabase/browser";
 
-type Stay = { room: string; requests: { id: string; status: string }[] };
+type Stay = { room: string; requests: { id: string; status: string; category_code: string }[] };
 const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 const tokenPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -16,12 +17,27 @@ function readToken() {
 export function GuestRequest({ property }: { property: string }) {
   const [token, setToken] = useState("");
   const [stay, setStay] = useState<Stay | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [category, setCategory] = useState("towels");
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const [stayMessage, setStayMessage] = useState("");
+  const [submitMessage, setSubmitMessage] = useState("");
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
-    if (!configured) return;
+    function syncLink() {
+      setToken(readToken());
+      setStay(null);
+      setStayMessage("");
+      setSubmitMessage("");
+    }
+    syncLink();
+    window.addEventListener("hashchange", syncLink);
+    return () => window.removeEventListener("hashchange", syncLink);
+  }, []);
+
+  useEffect(() => {
+    if (!configured || !token) return;
     const client = createClient();
     let active = true;
     let checking = false;
@@ -29,66 +45,96 @@ export function GuestRequest({ property }: { property: string }) {
       if (checking) return;
       checking = true;
       try {
-        const value = readToken();
-        if (value !== token || !value) {
-          setStay(null);
-          setMessage("");
-          setToken(value);
-          if (value !== token || !value) return;
-        }
-        const { data, error } = await client.rpc("guest_stay_status", { p_token: value, p_property: property });
-        if (!active || readToken() !== value) return;
-        setStay(error ? null : data);
-        setMessage(error ? "Couldn’t check your stay. Retrying…" : data ? "" : "This stay link has expired or is invalid.");
+        const { data, error } = await client.rpc("guest_stay_status", { p_token: token, p_property: property });
+        if (error) throw error;
+        if (!active || readToken() !== token) return;
+        setStay(data);
+        setStayMessage(data ? "" : "This stay link has expired or is invalid.");
+      } catch {
+        if (!active || readToken() !== token) return;
+        setStay(null);
+        setStayMessage("Couldn’t check your stay. Retrying…");
       } finally {
         checking = false;
       }
     }
     void load();
-    window.addEventListener("hashchange", load);
     const timer = window.setInterval(load, 5000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-      window.removeEventListener("hashchange", load);
-    };
+    return () => { active = false; window.clearInterval(timer); };
   }, [property, refresh, token]);
 
-  async function submit() {
+  const hasStay = Boolean(stay);
+  const hasMenu = categories.length > 0;
+  useEffect(() => {
+    if (!hasStay || hasMenu) return;
+    let active = true;
+    async function loadMenu() {
+      try {
+        const menu = await loadCategories(createClient());
+        if (active && menu.length) {
+          setCategories(menu);
+          setSubmitMessage("");
+        }
+      } catch {
+        if (active) setSubmitMessage("Couldn’t load the request menu.");
+      }
+    }
+    void loadMenu();
+    const timer = window.setInterval(loadMenu, 5000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [hasStay, hasMenu]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     setBusy(true);
-    const storageKey = `oryntel:pending-towels:${token}`;
+    setSubmitMessage("");
+    const storageKey = `oryntel:pending-request:${token}:${category}`;
     try {
       const receipt = sessionStorage.getItem(storageKey) ?? crypto.randomUUID();
       sessionStorage.setItem(storageKey, receipt);
-      const { data, error } = await createClient().rpc("submit_stay_towel_request", {
-        p_token: token, p_property: property, p_receipt: receipt,
+      const { data, error } = await createClient().rpc("submit_stay_request", {
+        p_token: token, p_property: property, p_receipt: receipt, p_category: category,
       });
       if (error) throw error;
       if (readToken() !== token) return;
       sessionStorage.removeItem(storageKey);
       if (!data) setStay(null);
+      setSubmitMessage(data ? "Request sent." : "Couldn’t send this request.");
       setRefresh((value) => value + 1);
     } catch {
-      setMessage("Couldn’t confirm your request. Try again.");
+      if (readToken() === token) setSubmitMessage("Couldn’t confirm your request. Try again.");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <section className="mt-6 rounded-2xl border border-border bg-white p-6" aria-labelledby="towel-heading">
-      <h2 id="towel-heading" className="text-xl font-semibold">Extra towels</h2>
+    <section className="mt-6 rounded-2xl border border-border bg-white p-6" aria-labelledby="request-heading">
+      <h2 id="request-heading" className="text-xl font-semibold">Guest services</h2>
       <div className="mt-2" aria-live="polite">
         {!configured && <p>Guest requests are awaiting a database connection.</p>}
         {configured && !token && <p>Open the stay link provided by the front desk.</p>}
-        {message && <p>{message}</p>}
+        {stayMessage && <p>{stayMessage}</p>}
         {stay && <p className="text-muted-foreground">Room {stay.room}</p>}
       </div>
       {stay && (
         <>
-          <button className={buttonVariants() + " mt-3"} disabled={busy} onClick={submit}>{busy ? "Sending…" : "Request towels"}</button>
+          {hasMenu && (
+            <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={submit}>
+              <label className="grid gap-1">
+                Request type
+                <select className="rounded-lg border border-border px-3 py-2" disabled={busy} value={category} onChange={(event) => setCategory(event.target.value)}>
+                  {categories.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
+                </select>
+              </label>
+              <button className={buttonVariants()} disabled={busy}>{busy ? "Sending…" : "Send request"}</button>
+            </form>
+          )}
+          <p role="status" className="mt-2 text-sm">{submitMessage}</p>
           <ul className="mt-4 grid gap-2" aria-label="Request status" aria-live="polite">
-            {stay.requests.map((request) => <li key={request.id}>Extra towels · {request.status}</li>)}
+            {stay.requests.map((request) => (
+              <li key={request.id}>{categories.find((item) => item.code === request.category_code)?.label ?? "Guest request"} · {request.status}</li>
+            ))}
           </ul>
         </>
       )}
