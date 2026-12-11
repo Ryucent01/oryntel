@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { GuestBookings } from "@/components/booking-enquiries";
 import { days, menuLink, type GuestListing } from "@/lib/directory";
 import { createClient } from "@/lib/supabase/browser";
 
@@ -8,6 +9,7 @@ type Directory = { timezone: string | null; listings: GuestListing[] };
 
 export function GuestDirectory({ property, token, onRequest }: { property: string; token: string; onRequest: (category: string) => void }) {
   const [directory, setDirectory] = useState<Directory | null>(null);
+  const [selected, setSelected] = useState<GuestListing | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -32,14 +34,13 @@ export function GuestDirectory({ property, token, onRequest }: { property: strin
     return () => { active = false; window.clearInterval(timer); };
   }, [property, token]);
 
-  if (failed) return <p role="status">Couldn’t refresh the hotel directory. Retrying…</p>;
-  if (!directory?.listings.length) return null;
 
   return (
     <section className="space-y-3" aria-label="Hotel directory">
-      <h2 className="text-xl font-semibold">Explore the hotel</h2>
-      {directory.timezone && <p className="text-sm text-muted-foreground">Hours in {directory.timezone.replaceAll("_", " ")}</p>}
-      {directory.listings.map((item) => {
+      {failed && <p role="status">Couldn’t refresh the hotel directory. Retrying…</p>}
+      {!!directory?.listings.length && <h2 className="text-xl font-semibold">Explore the hotel</h2>}
+      {directory?.timezone && <p className="text-sm text-muted-foreground">Hours in {directory.timezone.replaceAll("_", " ")}</p>}
+      {directory?.listings.map((item) => {
         const menu = menuLink(item.menu_url);
         return (
           <article key={item.id} className="rounded-xl border border-border p-4">
@@ -59,11 +60,14 @@ export function GuestDirectory({ property, token, onRequest }: { property: strin
             )}
             <div className="mt-2 flex flex-wrap gap-4 text-sm font-medium text-primary">
               {menu && <a className="underline" href={menu} target="_blank" rel="noopener noreferrer">View menu</a>}
+              {item.accepts_bookings && <button className="underline" onClick={() => setSelected(item)}>Request a booking</button>}
               {item.request_category && <button className="underline" onClick={() => onRequest(item.request_category!)}>Request help</button>}
             </div>
           </article>
         );
       })}
+      <GuestBookings property={property} token={token} selection={selected && directory?.timezone && directory.listings.some((item) => item.id === selected.id && item.accepts_bookings)
+        ? { id: selected.id, name: selected.name, timezone: directory.timezone } : null} cancel={() => setSelected(null)} />
     </section>
   );
 }

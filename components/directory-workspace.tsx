@@ -6,7 +6,7 @@ import { days, directoryCategories, menuLink, type Hours, type Listing } from "@
 import { loadCategories, type Category } from "@/lib/request-categories";
 import { createClient } from "@/lib/supabase/browser";
 
-type Item = Listing & { published: boolean; override_open: boolean | null; override_until: string | null; override_note: string };
+type Item = Listing & { booking_department: string | null; published: boolean; override_open: boolean | null; override_until: string | null; override_note: string };
 const field = "rounded-lg border border-border px-3 py-2";
 
 function ListingEditor({ item, categories, busy, save, cancel }: {
@@ -43,6 +43,9 @@ function ListingEditor({ item, categories, busy, save, cancel }: {
       <label className="grid gap-1">Description<textarea className={field} name="description" maxLength={2000} defaultValue={item?.description} /></label>
       <label className="grid gap-1">Guest request shortcut<select className={field} name="request" defaultValue={item?.request_category ?? ""}>
         <option value="">None</option>{categories.map((category) => <option key={category.code} value={category.code}>{category.label}</option>)}
+      </select></label>
+      <label className="grid gap-1">Booking enquiries go to<select className={field} name="booking_department" defaultValue={item?.booking_department ?? ""}>
+        <option value="">Booking enquiries disabled</option>{["Front desk", "Housekeeping", "Maintenance"].map((department) => <option key={department}>{department}</option>)}
       </select></label>
       <fieldset className="grid gap-2">
         <legend className="font-medium">Weekly hours</legend>
@@ -124,11 +127,11 @@ export function DirectoryWorkspace({ property, manager }: { property: string; ma
     const menu = String(fields.get("menu")).trim();
     if (menu && !menuLink(menu)) { setMessage("Use an HTTPS menu link."); return; }
     if (hours.some((slot) => slot.opens === slot.closes)) { setMessage("Opening and closing times must be different."); return; }
-    if (published && hours.length && !timezone) { setMessage("Save the property time zone before publishing scheduled hours."); return; }
+    if (published && (hours.length || fields.get("booking_department")) && !timezone) { setMessage("Save the property time zone before publishing scheduled hours or booking enquiries."); return; }
     const values = {
       name: String(fields.get("name")).trim(), category: String(fields.get("category")),
       location: String(fields.get("location")).trim(), description: String(fields.get("description")).trim(),
-      menu_url: menu, request_category: String(fields.get("request")) || null, hours, published,
+      menu_url: menu, booking_department: String(fields.get("booking_department")) || null, request_category: String(fields.get("request")) || null, hours, published,
     };
     void act(async () => {
       const table = createClient().from("directory_listings");

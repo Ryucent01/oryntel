@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { StaffBookings } from "@/components/booking-enquiries";
 import { DirectoryWorkspace } from "@/components/directory-workspace";
 import { RequestActivity } from "@/components/request-activity";
 import { buttonVariants } from "@/components/ui/button";
@@ -24,7 +25,7 @@ function guestLink(stay: Stay) {
 export function StaffInbox() {
   const [staffId, setStaffId] = useState<string | null | undefined>(undefined);
   const lastStaffId = useRef<string | null | undefined>(undefined);
-  const [workspace, setWorkspace] = useState<"Dispatch" | "Rooms" | "Amenities">("Dispatch");
+  const [workspace, setWorkspace] = useState<"Dispatch" | "Rooms" | "Amenities" | "Bookings">("Dispatch");
   const [properties, setProperties] = useState<string[]>([]);
   const [selection, setSelection] = useState("");
   const property = properties.includes(selection) ? selection : properties[0];
@@ -208,10 +209,11 @@ export function StaffInbox() {
                 </select>
               </label>
               <div className="mt-5 flex gap-2" role="group" aria-label="Staff workspace view">
-                {(["Dispatch", "Rooms", "Amenities"] as const).map((item) => (
+                {(["Dispatch", "Rooms", "Amenities", "Bookings"] as const).map((item) => (
                   <button key={item} aria-pressed={workspace === item} className={buttonVariants({ variant: workspace === item ? "default" : "outline" })} onClick={() => setWorkspace(item)}>{item}</button>
                 ))}
               </div>
+              {workspace === "Bookings" && <StaffBookings key={property} property={property} />}
               {workspace === "Amenities" && <DirectoryWorkspace key={property} property={property} manager={false} />}
               <section hidden={workspace !== "Rooms"} className="mt-6">
               <h3 className="text-lg font-semibold">Rooms and guest links</h3>

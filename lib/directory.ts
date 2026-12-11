@@ -13,7 +13,7 @@ export type Listing = {
   request_category: string | null;
 };
 
-export type GuestListing = Listing & { is_open: boolean | null; override_note: string | null; override_until: string | null };
+export type GuestListing = Listing & { accepts_bookings: boolean; is_open: boolean | null; override_note: string | null; override_until: string | null };
 
 export function menuLink(value: string) {
   try {

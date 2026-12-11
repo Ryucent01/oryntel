@@ -116,3 +116,7 @@ After applying pending migrations, open the platform hotel directory. Create a s
 ## Guest directory and live amenity status
 
 Apply migration `202612100014_guest_directory.sql` if the project is already at 013, or run the updated bundled SQL Editor script in `supabase/`. In **Dashboard → Directory**, set the property time zone and create a listing, preview it, and publish it. In **Staff → Amenities**, set a temporary open or closed status with a duration and optional guest note. The guest stay page shows published listings, scheduled hours, menus, and active updates. Once an update expires, status follows regular hours. A listing can link to an existing request category; booking enquiries are a separate workflow.
+
+## Booking enquiries
+
+Apply migration `202612100015_booking_enquiries.sql` after 014, or run the updated bundled SQL in Supabase SQL Editor. Under **Dashboard → Directory**, set the property time zone and enable booking enquiries on a published listing by choosing a department. From an active guest link, open the listing and send a preferred time, party size, and optional note. In **Staff → Bookings**, filter by department and confirm, decline, or propose an alternative. The guest can accept or decline the alternative from their stay page. Staff verify availability and record any confirmed reservation in their booking system as needed.
