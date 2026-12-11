@@ -108,3 +108,7 @@ Choose a property in `/staff`. Use **Rooms** for check-in, guest links, and chec
 ## Hotel dashboard
 
 Select a property on `/dashboard`. **Overview** shows live occupancy, workload, and overdue requests. **Rooms**, **Team**, and **Guest information** manage the property. **Reports** shows department completions, average turnaround, and how many requests met their latest ETA over the preceding 24 hours, 7 days, or 30 days. Download the selected report as CSV. Legacy completions without a recorded completion timestamp are excluded from the date-based report.
+
+### Verify a second hotel
+
+After applying pending migrations, open the platform hotel directory. Create a second hotel with a separate existing Auth user as its first manager. Confirm **Manager assigned** and copy the manager handoff. Sign in separately as that manager, add a room, start a stay, and submit and complete a guest request. Confirm the first hotel cannot see that request. Refresh the directory and check **Rooms configured**. If a hotel has no manager, use **Assign manager** on its directory card.

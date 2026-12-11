@@ -5,7 +5,8 @@ import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/browser";
 
-type Hotel = { slug: string; name: string };
+type Hotel = { slug: string; name: string; manager_ready: boolean; rooms_ready: boolean };
+const uidPattern = "[A-Fa-f0-9]{8}[-][A-Fa-f0-9]{4}[-][A-Fa-f0-9]{4}[-][A-Fa-f0-9]{4}[-][A-Fa-f0-9]{12}".replaceAll("[-]", String.raw`\x2D`);
 const client = process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
   ? createClient()
   : null;
@@ -39,7 +40,7 @@ export function PlatformOnboarding() {
           if (active) setDirectory({ owner, hotels: null });
           return;
         }
-        const { data, error } = await backend.from("hotels").select("slug, name").order("name").order("slug");
+        const { data, error } = await backend.rpc("platform_hotel_directory");
         if (error) throw error;
         if (active) setDirectory({ owner, hotels: data });
       } catch {
@@ -82,6 +83,42 @@ export function PlatformOnboarding() {
     }
   }
 
+  async function recoverManager(event: FormEvent<HTMLFormElement>, slug: string) {
+    event.preventDefault();
+    if (!client) return;
+    const form = event.currentTarget;
+    const uid = String(new FormData(form).get("manager")).trim();
+    setBusy(true);
+    setMessage("");
+    try {
+      const { data, error } = await client.rpc("platform_assign_missing_manager", { p_slug: slug, p_manager: uid });
+      if (error?.code === "23503") {
+        setMessage("Use the UID of an existing Supabase Auth user.");
+        return;
+      }
+      if (error) throw error;
+      if (data) form.reset();
+      setMessage(data ? "Manager access granted." : "The hotel is unavailable or already has a manager.");
+      setRevision((value) => value + 1);
+    } catch {
+      setMessage("Couldn’t assign the manager.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copyHandoff(hotel: Hotel) {
+    const origin = window.location.origin;
+    try {
+      await navigator.clipboard.writeText(
+        `Your manager access for ${hotel.name} (${hotel.slug}) is ready. Sign in at ${origin}/staff, open ${origin}/dashboard, select ${hotel.slug}, and add your rooms. Return to Staff → Rooms to start a stay and copy its guest link.`,
+      );
+      setMessage("Manager handoff copied.");
+    } catch {
+      setMessage("Couldn’t copy the handoff. Ask the manager to sign in at /staff and select the hotel in /dashboard.");
+    }
+  }
+
   if (!client) return <p className="mt-4">Platform admin is awaiting a database connection.</p>;
   if (userId === undefined) return <p role="status" className="mt-4">Checking your session…</p>;
   if (!userId) return <Link href="/staff" className={buttonVariants() + " mt-4"}>Sign in at the staff workspace</Link>;
@@ -115,9 +152,27 @@ export function PlatformOnboarding() {
             </form>
           </section>
           <section className="rounded-xl border border-border bg-white p-5">
-            <h2 className="text-xl font-semibold">Hotels</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-xl font-semibold">Hotels</h2>
+              <button className={buttonVariants({ variant: "outline" })} disabled={busy} onClick={() => setRevision((value) => value + 1)}>Refresh setup status</button>
+            </div>
             <ul className="mt-3 divide-y divide-border">
-              {directory.hotels.map((hotel) => <li key={hotel.slug} className="flex flex-wrap justify-between gap-2 py-3"><span className="font-medium">{hotel.name}</span><span className="text-muted-foreground">{hotel.slug}</span></li>)}
+              {directory.hotels.map((hotel) => (
+                <li key={hotel.slug} className="grid gap-3 py-4">
+                  <div>
+                    <p className="font-semibold">{hotel.name}</p>
+                    <p className="text-muted-foreground">{hotel.slug} · {hotel.manager_ready ? "Manager assigned" : "Manager needed"} · {hotel.rooms_ready ? "Rooms configured" : "Rooms needed"}</p>
+                  </div>
+                  {hotel.manager_ready ? (
+                    <button className={buttonVariants({ variant: "outline" }) + " justify-self-start"} onClick={() => copyHandoff(hotel)}>Copy manager handoff</button>
+                  ) : (
+                    <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => recoverManager(event, hotel.slug)}>
+                      <label className="grid gap-1">Manager’s User UID<input name="manager" required maxLength={36} pattern={uidPattern} className="rounded-lg border border-border px-3 py-2" /></label>
+                      <button className={buttonVariants()} disabled={busy}>Assign manager</button>
+                    </form>
+                  )}
+                </li>
+              ))}
             </ul>
           </section>
         </>
