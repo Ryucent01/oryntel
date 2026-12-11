@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { DirectoryWorkspace } from "@/components/directory-workspace";
 import { DepartmentReport } from "@/components/department-report";
 import { GuestInformationEditor } from "@/components/guest-information-editor";
 import { HotelTeam } from "@/components/hotel-team";
@@ -25,7 +26,7 @@ const client = process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_S
   : null;
 
 export function HotelOperations() {
-  const sections = ["Overview", "Rooms", "Team", "Guest information", "Reports"] as const;
+  const sections = ["Overview", "Rooms", "Team", "Guest information", "Directory", "Reports"] as const;
   const [section, setSection] = useState<(typeof sections)[number]>("Overview");
   const [staffId, setStaffId] = useState<string | null | undefined>(undefined);
   const lastStaffId = useRef<string | null | undefined>(undefined);
@@ -203,6 +204,7 @@ export function HotelOperations() {
           </section>
           {section === "Guest information" && <GuestInformationEditor key={`info-${property}`} property={property} />}
           {section === "Team" && <HotelTeam key={property} property={property} />}
+          {section === "Directory" && <DirectoryWorkspace key={property} property={property} manager />}
           {section === "Reports" && <DepartmentReport key={`report-${property}`} property={property} />}
         </>
       )}

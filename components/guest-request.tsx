@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { GuestDirectory } from "@/components/guest-directory";
 import { StayShortcut } from "@/components/stay-shortcut";
 import { forgetStay, stayToken } from "@/lib/stay-link";
 import { buttonVariants } from "@/components/ui/button";
@@ -128,7 +129,7 @@ export function GuestRequest({ property }: { property: string }) {
             <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={submit}>
               <label className="grid gap-1">
                 Request type
-                <select className="rounded-lg border border-border px-3 py-2" disabled={busy} value={category} onChange={(event) => setCategory(event.target.value)}>
+                <select id="guest-request-type" className="rounded-lg border border-border px-3 py-2" disabled={busy} value={category} onChange={(event) => setCategory(event.target.value)}>
                   {categories.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
                 </select>
               </label>
@@ -148,6 +149,10 @@ export function GuestRequest({ property }: { property: string }) {
               </li>
             ))}
           </ul>
+          <GuestDirectory key={`${property}/${token}`} property={property} token={token} onRequest={(code) => {
+            setCategory(code);
+            document.getElementById("guest-request-type")?.focus();
+          }} />
           <section className="rounded-xl border border-border p-4">
             <h2 className="font-semibold">Hotel information</h2>
             <p className="mt-2 whitespace-pre-wrap break-words text-muted-foreground">{stay.hotel_info || "Contact the front desk for hotel information."}</p>

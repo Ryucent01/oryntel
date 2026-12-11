@@ -112,3 +112,7 @@ Select a property on `/dashboard`. **Overview** shows live occupancy, workload, 
 ### Verify a second hotel
 
 After applying pending migrations, open the platform hotel directory. Create a second hotel with a separate existing Auth user as its first manager. Confirm **Manager assigned** and copy the manager handoff. Sign in separately as that manager, add a room, start a stay, and submit and complete a guest request. Confirm the first hotel cannot see that request. Refresh the directory and check **Rooms configured**. If a hotel has no manager, use **Assign manager** on its directory card.
+
+## Guest directory and live amenity status
+
+Apply migration `202612100014_guest_directory.sql` if the project is already at 013, or run the updated bundled SQL Editor script in `supabase/`. In **Dashboard → Directory**, set the property time zone and create a listing, preview it, and publish it. In **Staff → Amenities**, set a temporary open or closed status with a duration and optional guest note. The guest stay page shows published listings, scheduled hours, menus, and active updates. Once an update expires, status follows regular hours. A listing can link to an existing request category; booking enquiries are a separate workflow.

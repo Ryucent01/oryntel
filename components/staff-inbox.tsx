@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { DirectoryWorkspace } from "@/components/directory-workspace";
 import { RequestActivity } from "@/components/request-activity";
 import { buttonVariants } from "@/components/ui/button";
 import { loadCategories, type Category } from "@/lib/request-categories";
@@ -23,7 +24,7 @@ function guestLink(stay: Stay) {
 export function StaffInbox() {
   const [staffId, setStaffId] = useState<string | null | undefined>(undefined);
   const lastStaffId = useRef<string | null | undefined>(undefined);
-  const [workspace, setWorkspace] = useState<"Dispatch" | "Rooms">("Dispatch");
+  const [workspace, setWorkspace] = useState<"Dispatch" | "Rooms" | "Amenities">("Dispatch");
   const [properties, setProperties] = useState<string[]>([]);
   const [selection, setSelection] = useState("");
   const property = properties.includes(selection) ? selection : properties[0];
@@ -207,10 +208,11 @@ export function StaffInbox() {
                 </select>
               </label>
               <div className="mt-5 flex gap-2" role="group" aria-label="Staff workspace view">
-                {(["Dispatch", "Rooms"] as const).map((item) => (
+                {(["Dispatch", "Rooms", "Amenities"] as const).map((item) => (
                   <button key={item} aria-pressed={workspace === item} className={buttonVariants({ variant: workspace === item ? "default" : "outline" })} onClick={() => setWorkspace(item)}>{item}</button>
                 ))}
               </div>
+              {workspace === "Amenities" && <DirectoryWorkspace key={property} property={property} manager={false} />}
               <section hidden={workspace !== "Rooms"} className="mt-6">
               <h3 className="text-lg font-semibold">Rooms and guest links</h3>
               {loaded && !rooms.length && <p className="mt-2 text-muted-foreground">No rooms have been added to this property.</p>}
